@@ -11,7 +11,14 @@ namespace Readarr.Http.Frontend.Mappers
     {
         private readonly IDiskProvider _diskProvider;
         private readonly Lazy<ICacheBreakerProvider> _cacheBreakProviderFactory;
-        private static readonly Regex ReplaceRegex = new Regex(@"(?:(?<attribute>href|src)=\"")(?<path>.*?(?<extension>css|js|png|ico|ics|svg|json))(?:\"")(?:\s(?<nohash>data-no-hash))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // Matches asset references with or without attribute quotes: HTML minifiers drop
+        // quotes where they are optional, and when that happened this silently stopped
+        // matching, which meant no cache breaker was appended and browsers kept serving
+        // stale assets after an upgrade. The extension must follow a dot and the reference
+        // must end at a delimiter, so that a path like /Content/Images/Icons/x.png is not
+        // truncated at the "ico" inside "Icons".
+        private static readonly Regex ReplaceRegex = new Regex(@"(?<attribute>href|src)=(?<quote>""?)(?<path>[^\s""'>]*?\.(?<extension>css|js|png|ico|ics|svg|json))\k<quote>(?=[\s>]|$)(?:\s(?<nohash>data-no-hash))?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private string _generatedContent;
 
