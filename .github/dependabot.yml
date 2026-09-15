@@ -6,7 +6,55 @@
 
 version: 2
 updates:
- - package-ecosystem: "devcontainers"
-   directory: "/"
-   schedule:
-     interval: weekly
+  - package-ecosystem: "devcontainers"
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  # NuGet versions are managed centrally in src/Directory.Packages.props.
+  - package-ecosystem: "nuget"
+    directory: "/src"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # The runtime-tied packages only ever move together, with the .NET release.
+      dotnet-runtime:
+        patterns:
+          - "Microsoft.Extensions.*"
+          - "Microsoft.AspNetCore.*"
+          - "System.*"
+      test:
+        patterns:
+          - "NUnit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "Moq"
+          - "FluentAssertions"
+          - "NBuilder"
+          - "AutoFixture"
+          - "coverlet.*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      babel:
+        patterns:
+          - "@babel/*"
+          - "babel-*"
+      eslint:
+        patterns:
+          - "eslint*"
+          - "@typescript-eslint/*"
+      webpack:
+        patterns:
+          - "webpack*"
+          - "*-loader"
+          - "*-webpack-plugin"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly

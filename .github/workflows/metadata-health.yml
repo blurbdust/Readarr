@@ -1,0 +1,53 @@
+name: Metadata health
+
+# The metadata service is this project's single point of failure: the original
+# api.bookinfo.club was shut down with the upstream project, and the current
+# default is a community-run mirror. These fixtures call it for real, so they are
+# excluded from PR CI (a third-party outage should not block a pull request) and
+# run on a schedule instead, where a failure is the signal we actually want.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      metadata_source:
+        description: 'Metadata source to test against (blank = built-in default)'
+        required: false
+        type: string
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  metadata:
+    name: Metadata source reachable
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build
+        run: dotnet build src/NzbDrone.Core.Test -c Release
+
+      - name: Run network-dependent metadata tests
+        env:
+          READARR__METADATASOURCE: ${{ inputs.metadata_source }}
+        run: |
+          dotnet test src/NzbDrone.Core.Test -c Release --no-build \
+            --filter "Category=NetworkTest&Category!=WINDOWS" \
+            --logger "trx;LogFileName=metadata.trx" \
+            --results-directory ./TestResults
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metadata-test-results
+          path: ./TestResults
+          if-no-files-found: ignore

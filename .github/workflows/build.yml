@@ -1,0 +1,149 @@
+name: Build
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '22'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+            exclude_category: WINDOWS
+          - os: windows-latest
+            platform: Windows
+            exclude_category: LINUX
+          - os: macos-latest
+            platform: Mac
+            exclude_category: WINDOWS
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Restore is a separate step so that a NuGet audit finding (NU19xx) fails the
+      # build here, with a clear message, rather than partway through compilation.
+      - name: Restore
+        run: dotnet restore src/Readarr.sln
+
+      - name: Build
+        run: dotnet build src/Readarr.sln -c Release --no-restore
+
+      # NetworkTest is excluded: those fixtures call a live third-party metadata
+      # service, so they belong in the scheduled metadata job, not in PR CI.
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          FILTER="Category!=ManualTest&Category!=IntegrationTest&Category!=AutomationTest&Category!=NetworkTest&Category!=${{ matrix.exclude_category }}"
+
+          projects=(
+            src/NzbDrone.Common.Test
+            src/NzbDrone.Core.Test
+            src/NzbDrone.Api.Test
+            src/NzbDrone.Host.Test
+            src/NzbDrone.Update.Test
+            src/NzbDrone.Libraries.Test
+          )
+          if [ "${{ matrix.platform }}" = "Windows" ]; then
+            projects+=(src/NzbDrone.Windows.Test)
+          else
+            projects+=(src/NzbDrone.Mono.Test)
+          fi
+
+          for p in "${projects[@]}"; do
+            echo "::group::$p"
+            dotnet test "$p" -c Release --no-build --filter "$FILTER" \
+              --logger "trx;LogFileName=$(basename "$p").trx" \
+              --results-directory ./TestResults
+            echo "::endgroup::"
+          done
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.platform }}
+          path: ./TestResults
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Stylelint
+        run: yarn stylelint-linux
+
+      - name: Build
+        run: yarn build --env production
+
+      - name: Upload UI
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui
+          path: _output/UI
+
+  package:
+    name: Package
+    # Only worth the cost once the cheap jobs are green.
+    needs: [backend, frontend]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Install frontend dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build packages for all runtimes
+        run: ./build.sh --all
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: _artifacts
+          if-no-files-found: error
