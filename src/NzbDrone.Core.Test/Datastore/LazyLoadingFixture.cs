@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Datastore;
@@ -82,10 +83,10 @@ namespace NzbDrone.Core.Test.Datastore
             Assert.IsNotEmpty(tracks);
             foreach (var track in tracks)
             {
-                Assert.IsFalse(track.Author.IsLoaded);
-                Assert.IsNotNull(track.Author.Value);
-                Assert.IsTrue(track.Author.IsLoaded);
-                Assert.IsTrue(track.Author.Value.Metadata.IsLoaded);
+                track.Author.IsLoaded.Should().BeFalse();
+                track.Author.Value.Should().NotBeNull();
+                track.Author.IsLoaded.Should().BeTrue();
+                track.Author.Value.Metadata.IsLoaded.Should().BeTrue();
             }
         }
 
@@ -97,9 +98,9 @@ namespace NzbDrone.Core.Test.Datastore
 
             foreach (var track in tracks)
             {
-                Assert.IsFalse(track.BookFiles.IsLoaded);
-                Assert.IsNotNull(track.BookFiles.Value);
-                Assert.IsTrue(track.BookFiles.IsLoaded);
+                track.BookFiles.IsLoaded.Should().BeFalse();
+                track.BookFiles.Value.Should().NotBeNull();
+                track.BookFiles.IsLoaded.Should().BeTrue();
             }
         }
 
@@ -117,9 +118,9 @@ namespace NzbDrone.Core.Test.Datastore
             Assert.IsNotEmpty(files);
             foreach (var file in files)
             {
-                Assert.IsTrue(file.Edition.IsLoaded);
-                Assert.IsTrue(file.Author.IsLoaded);
-                Assert.IsTrue(file.Author.Value.Metadata.IsLoaded);
+                file.Edition.IsLoaded.Should().BeTrue();
+                file.Author.IsLoaded.Should().BeTrue();
+                file.Author.Value.Metadata.IsLoaded.Should().BeTrue();
             }
         }
     }
