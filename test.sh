@@ -46,13 +46,17 @@ else
 fi
 
 if [ "$TYPE" = "Unit" ]; then
-  WHERE="$WHERE&Category!=IntegrationTest&Category!=AutomationTest"
+  # NetworkTest fixtures call a live third-party metadata service, so they are not
+  # part of the deterministic unit run. Use the Network type below to exercise them.
+  WHERE="$WHERE&Category!=IntegrationTest&Category!=AutomationTest&Category!=NetworkTest"
 elif [ "$TYPE" = "Integration" ] || [ "$TYPE" = "int" ] ; then
   WHERE="$WHERE&Category=IntegrationTest"
 elif [ "$TYPE" = "Automation" ] ; then
   WHERE="$WHERE&Category=AutomationTest"
+elif [ "$TYPE" = "Network" ] ; then
+  WHERE="$WHERE&Category=NetworkTest"
 else
-  echo "Type must be provided as second argument: Unit, Integration or Automation"
+  echo "Type must be provided as second argument: Unit, Integration, Automation or Network"
   exit 2
 fi
 

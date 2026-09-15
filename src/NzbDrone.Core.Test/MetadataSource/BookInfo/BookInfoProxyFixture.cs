@@ -13,7 +13,7 @@ using NzbDrone.Core.Test.Framework;
 namespace NzbDrone.Core.Test.MetadataSource.Goodreads
 {
     [TestFixture]
-    [Ignore("Waiting for metadata to be back again", Until = "2026-01-15 00:00:00Z")]
+    [Category("NetworkTest")]
     public class BookInfoProxyFixture : CoreTest<BookInfoProxy>
     {
         private MetadataProfile _metadataProfile;
@@ -45,8 +45,10 @@ namespace NzbDrone.Core.Test.MetadataSource.Goodreads
             details.Name.Should().Be(name);
         }
 
+        // The current metadata source returns titles in English; the Iliad case previously
+        // expected the Greek form.
         [TestCase("1128601", "Guards! Guards!")]
-        [TestCase("3293141", "Ἰλιάς")]
+        [TestCase("3293141", "The Iliad")]
         public void should_be_able_to_get_book_detail(string mbId, string name)
         {
             var details = Subject.GetBookInfo(mbId);
