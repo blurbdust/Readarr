@@ -1,0 +1,195 @@
+name: Release
+
+# Builds every supported runtime, the Windows installers, and publishes them to a
+# GitHub Release. build.yml covers pull requests and branch pushes; this is the
+# path that produces something a user can actually download.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build, e.g. 1.0.0.1'
+        required: true
+        type: string
+      draft:
+        description: 'Publish as a draft release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '22'
+  FRAMEWORK: 'net10.0'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  package:
+    name: Build all runtimes
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            version="${{ inputs.version }}"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building $version"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Install frontend dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build and package
+        env:
+          READARRVERSION: ${{ steps.version.outputs.version }}
+          BUILD_SOURCEBRANCHNAME: ${{ github.ref_name }}
+        run: ./build.sh --all
+
+      # Windows packages are handed to the installer job as a raw tree, because
+      # Inno Setup reads the files in place rather than from an archive.
+      - name: Upload Windows package tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-tree
+          path: |
+            _artifacts/win-x64
+            _artifacts/win-x86
+          if-no-files-found: error
+
+      - name: Create archives
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p _release
+          cd _artifacts
+          for dir in */; do
+            rid="${dir%/}"
+            [ -d "$rid/${FRAMEWORK}/Readarr" ] || continue
+            case "$rid" in
+              win-*)
+                (cd "$rid/${FRAMEWORK}" && zip -qr "${GITHUB_WORKSPACE}/_release/Readarr.${VERSION}.${rid}.zip" Readarr)
+                ;;
+              *)
+                tar -czf "${GITHUB_WORKSPACE}/_release/Readarr.${VERSION}.${rid}.tar.gz" -C "$rid/${FRAMEWORK}" Readarr
+                ;;
+            esac
+            echo "packaged $rid"
+          done
+          # The macOS .app bundles are laid out one level up from the plain packages.
+          for dir in *-app/; do
+            rid="${dir%/}"
+            [ -d "$rid/${FRAMEWORK}" ] || continue
+            tar -czf "${GITHUB_WORKSPACE}/_release/Readarr.${VERSION}.${rid}.tar.gz" -C "$rid/${FRAMEWORK}" .
+            echo "packaged $rid"
+          done
+          ls -lh "${GITHUB_WORKSPACE}/_release"
+
+      - name: Upload archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: archives
+          path: _release
+          if-no-files-found: error
+
+  installer:
+    name: Windows installers
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Windows package tree
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-tree
+          path: _artifacts
+
+      - name: Build installers
+        shell: bash
+        env:
+          READARRVERSION: ${{ needs.package.outputs.version }}
+          MAJORVERSION: ${{ needs.package.outputs.version }}
+          MINORVERSION: '0'
+        run: ./build.sh --installer
+
+      - name: Rename installers
+        shell: bash
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p _release
+          for f in distribution/windows/setup/output/*.exe; do
+            base="$(basename "$f")"
+            cp "$f" "_release/${base%.exe}-installer.exe"
+          done
+          ls -lh _release
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: _release
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [package, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{archives,installers}'
+          path: _release
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd _release
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # gh is preinstalled on the runner, so this needs no third-party action.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="v${VERSION}"
+            git tag -f "$tag"
+            git push -f origin "$tag"
+          fi
+          draft=""
+          if [ "${{ inputs.draft }}" = "true" ]; then draft="--draft"; fi
+          gh release create "$tag" _release/* \
+            --title "$VERSION" \
+            --generate-notes \
+            $draft
