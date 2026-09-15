@@ -99,12 +99,10 @@
     <RootNamespace Condition="'$(ReadarrProject)'=='true'">$(MSBuildProjectName.Replace('Readarr','NzbDrone'))</RootNamespace>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TestProject)'!='true'">
-    <!-- Annotates .NET assemblies with repository information including SHA -->
-    <!-- Sentry uses this to link directly to GitHub at the exact version/file/line -->
-    <!-- This is built-in on .NET 8 and can be removed once the project is updated -->
-    <PackageReference Include="Microsoft.SourceLink.GitHub" />
-  </ItemGroup>
+  <!-- SourceLink is built into the .NET SDK since .NET 8; the standalone
+       Microsoft.SourceLink.GitHub package is no longer required. Repository
+       metadata (including SHA) is still embedded via PublishRepositoryUrl below,
+       which Sentry uses to link stack frames to exact version/file/line. -->
 
   <!-- Sentry specific configuration: Only in Release mode -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
