@@ -80,8 +80,11 @@ namespace NzbDrone.Core.Download.Clients.Transmission
                     {
                         item.RemainingTime = TimeSpan.FromSeconds(torrent.Eta);
                     }
-                    catch (OverflowException)
+                    catch (Exception ex) when (ex is OverflowException || ex is ArgumentOutOfRangeException)
                     {
+                        // Eta is a long, so since .NET 8 this binds to TimeSpan.FromSeconds(long),
+                        // which reports an out-of-range value as ArgumentOutOfRangeException rather
+                        // than OverflowException. Either way the value is really milliseconds.
                         item.RemainingTime = TimeSpan.FromMilliseconds(torrent.Eta);
                     }
                 }

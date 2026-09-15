@@ -296,14 +296,26 @@ namespace NzbDrone.Core.Datastore
             }
             else
             {
-                // Static method
-                // Must be Enumerable.Contains(source, item)
-                if (body.Method.DeclaringType != typeof(Enumerable) || body.Arguments.Count != 2)
+                // Static method. Either Enumerable.Contains(source, item), or - since
+                // .NET 10 / C# 14 resolves `array.Contains(item)` to the span overload -
+                // MemoryExtensions.Contains(ReadOnlySpan<T>, item) with an optional comparer.
+                var declaringType = body.Method.DeclaringType;
+
+                if ((declaringType != typeof(Enumerable) && declaringType != typeof(MemoryExtensions)) ||
+                    body.Arguments.Count < 2 ||
+                    body.Arguments.Count > 3)
                 {
                     throw new NotSupportedException("Unexpected form of Enumerable.Contains");
                 }
 
-                list = body.Arguments[0];
+                // A custom equality comparer has no SQL equivalent; the compiler passes null here.
+                if (body.Arguments.Count == 3 &&
+                    !(body.Arguments[2] is ConstantExpression comparer && comparer.Value == null))
+                {
+                    throw new NotSupportedException("Contains with a custom IEqualityComparer is not supported");
+                }
+
+                list = UnwrapSpanConversion(body.Arguments[0]);
                 item = body.Arguments[1];
             }
 
