@@ -115,8 +115,12 @@
     <SentryAuthToken></SentryAuthToken> <!-- Use env var instead: SENTRY_AUTH_TOKEN -->
 
     <!-- Upload PDBs to Sentry, enabling stack traces with line numbers and file paths
-      without the need to deploy the application with PDBs -->
-    <SentryUploadSymbols>true</SentryUploadSymbols>
+      without the need to deploy the application with PDBs. Only attempted when an auth
+      token is actually configured: the Sentry MSBuild targets used to warn when it was
+      missing, but now fail the build, which broke every Release build for anyone without
+      Sentry credentials - i.e. anyone building this fork. Crash reporting is opt-in
+      (READARR__SENTRYDSN), so symbol upload is too. -->
+    <SentryUploadSymbols Condition="'$(SentryAuthToken)' != '' Or '$(SENTRY_AUTH_TOKEN)' != ''">true</SentryUploadSymbols>
 
     <!-- Source Link settings -->
     <!-- https://github.com/dotnet/sourcelink/blob/main/docs/README.md#publishrepositoryurl -->
