@@ -9,10 +9,8 @@ using NzbDrone.Common.Serializer;
 
 namespace NzbDrone.Core.Notifications.Signal
 {
-    public interface ISignalProxy
+    public interface ISignalProxy : INotificationProxy<SignalSettings>
     {
-        void SendNotification(string title, string message, SignalSettings settings);
-        ValidationFailure Test(SignalSettings settings);
     }
 
     public class SignalProxy : ISignalProxy

@@ -9,10 +9,8 @@ using NzbDrone.Common.Serializer;
 
 namespace NzbDrone.Core.Notifications.Telegram
 {
-    public interface ITelegramProxy
+    public interface ITelegramProxy : INotificationProxy<TelegramSettings>
     {
-        void SendNotification(string title, string message, TelegramSettings settings);
-        ValidationFailure Test(TelegramSettings settings);
     }
 
     public class TelegramProxy : ITelegramProxy

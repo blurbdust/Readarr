@@ -5,10 +5,8 @@ using NzbDrone.Common.Http;
 
 namespace NzbDrone.Core.Notifications.Simplepush
 {
-    public interface ISimplepushProxy
+    public interface ISimplepushProxy : INotificationProxy<SimplepushSettings>
     {
-        void SendNotification(string title, string message, SimplepushSettings settings);
-        ValidationFailure Test(SimplepushSettings settings);
     }
 
     public class SimplepushProxy : ISimplepushProxy

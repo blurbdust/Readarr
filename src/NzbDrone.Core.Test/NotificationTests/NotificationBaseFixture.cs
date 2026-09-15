@@ -121,6 +121,41 @@ namespace NzbDrone.Core.Test.NotificationTests
             }
         }
 
+        // A provider is free to inherit its handlers from a shared base rather than
+        // declaring them itself. Every double above derives straight from NotificationBase,
+        // so without this one the Supports* flags are never exercised through an
+        // intermediate base - and reporting those as unsupported silently hides a
+        // provider's triggers in the UI rather than failing anything.
+        private abstract class TestNotificationSharedBase : NotificationBase<TestSetting>
+        {
+            public override void OnGrab(GrabMessage grabMessage)
+            {
+                TestLogger.Info("OnGrab was called");
+            }
+
+            public override ValidationResult Test()
+            {
+                throw new NotImplementedException();
+            }
+        }
+
+        private class TestNotificationInheritingEvents : TestNotificationSharedBase
+        {
+            public override string Name => "TestNotification";
+            public override string Link => "";
+        }
+
+        [Test]
+        public void should_support_events_inherited_from_a_shared_base()
+        {
+            var notification = new TestNotificationInheritingEvents();
+
+            notification.SupportsOnGrab.Should().BeTrue();
+
+            notification.SupportsOnRename.Should().BeFalse();
+            notification.SupportsOnHealthIssue.Should().BeFalse();
+        }
+
         [Test]
         public void should_support_OnUpgrade_should_link_to_OnReleaseImport()
         {

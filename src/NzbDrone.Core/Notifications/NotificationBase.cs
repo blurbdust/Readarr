@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using FluentValidation.Results;
 using NzbDrone.Core.Books;
@@ -135,7 +135,13 @@ namespace NzbDrone.Core.Notifications
                 throw new MissingMethodException(GetType().Name, Name);
             }
 
-            return !method.DeclaringType.IsAbstract;
+            // "Has this provider implemented the handler at all", which is what the
+            // Supports* flags mean. Testing that the declaring type is not abstract was a
+            // stand-in for that and only held while every handler was declared directly on
+            // a concrete provider: a shared base between the provider and NotificationBase
+            // would report every event as unsupported, silently hiding the provider's
+            // triggers in the UI.
+            return method.DeclaringType != typeof(NotificationBase<TSettings>);
         }
     }
 }

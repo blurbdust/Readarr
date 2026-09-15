@@ -6,10 +6,8 @@ using NzbDrone.Common.Http;
 
 namespace NzbDrone.Core.Notifications.Pushover
 {
-    public interface IPushoverProxy
+    public interface IPushoverProxy : INotificationProxy<PushoverSettings>
     {
-        void SendNotification(string title, string message, PushoverSettings settings);
-        ValidationFailure Test(PushoverSettings settings);
     }
 
     public class PushoverProxy : IPushoverProxy
