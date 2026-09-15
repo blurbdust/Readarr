@@ -1,3 +1,4 @@
+using System;
 using NzbDrone.Common.Cloud;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
@@ -12,6 +13,8 @@ namespace NzbDrone.Core.MetadataSource
 
     public class MetadataRequestBuilder : IMetadataRequestBuilder
     {
+        public const string MetadataSourceEnvironmentVariable = "READARR__METADATASOURCE";
+
         private readonly IConfigService _configService;
 
         private readonly IReadarrCloudRequestBuilder _defaultRequestFactory;
@@ -24,14 +27,22 @@ namespace NzbDrone.Core.MetadataSource
 
         public IHttpRequestBuilderFactory GetRequestBuilder()
         {
-            if (_configService.MetadataSource.IsNotNullOrWhiteSpace())
+            // Environment first, then the stored setting, then the built-in default. The
+            // override matters for containers: if the configured source is unreachable the
+            // UI is hard to use, so there has to be a way in that does not require the UI.
+            var source = Environment.GetEnvironmentVariable(MetadataSourceEnvironmentVariable);
+
+            if (source.IsNullOrWhiteSpace())
             {
-                return new HttpRequestBuilder(_configService.MetadataSource.TrimEnd("/") + "/{route}").KeepAlive().CreateFactory();
+                source = _configService.MetadataSource;
             }
-            else
+
+            if (source.IsNotNullOrWhiteSpace())
             {
-                return _defaultRequestFactory.Metadata;
+                return new HttpRequestBuilder(source.TrimEnd("/") + "/{route}").KeepAlive().CreateFactory();
             }
+
+            return _defaultRequestFactory.Metadata;
         }
     }
 }

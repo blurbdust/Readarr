@@ -16,7 +16,13 @@ namespace NzbDrone.Common.Cloud
             Services = new HttpRequestBuilder("https://readarr.servarr.com/v1/")
                 .CreateFactory();
 
-            Metadata = new HttpRequestBuilder("https://api.bookinfo.club/v1/{route}")
+            // The original Servarr metadata service (api.bookinfo.club) was shut down when
+            // the project was retired and no longer resolves, which left a fresh install
+            // unable to search for anything at all. Default to the community-run
+            // rreading-glasses mirror, which implements the same API, and note that it
+            // serves from the root rather than under a /v1 prefix.
+            // Override per-instance in Settings -> Development, or with READARR__METADATASOURCE.
+            Metadata = new HttpRequestBuilder("https://api.bookinfo.pro/{route}")
                 .CreateFactory();
         }
 
