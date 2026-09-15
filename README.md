@@ -1,36 +1,40 @@
-# Announcement: Retirement of Readarr
-
-We would like to announce that the [Readarr project](<https://github.com/Readarr/Readarr>) has been retired. This difficult decision was made due to a combination of factors: the project's metadata has become unusable, we no longer have the time to remake or repair it, and the community effort to transition to using Open Library as the source has stalled without much progress.
-
-Third-party metadata mirrors exist, but as we're not involved with them at all, we cannot provide support for them. Use of them is entirely at your own risk. The most popular mirror appears to be [rreading-glasses](<https://github.com/blampe/rreading-glasses>).
-
-Without anyone to take over Readarr development, we expect it to wither away, so we still encourage you to seek alternatives to Readarr.
-
-## Key Points:
-- **Effective Immediately**: The retirement takes effect immediately. Please stay tuned for any possible further communications.
-- **Support Window**: We will provide support during a brief transition period to help with troubleshooting non metadata related issues.
-- **Alternative Solutions**: Users are encouraged to explore and adopt any other possible solutions as alternatives to Readarr.
-- **Opportunities for Revival**: We are open to someone taking over and revitalizing the project. If you are interested, please get in touch.
-- **Gratitude**: We extend our deepest gratitude to all the contributors and community members who supported Readarr over the years.
-
-Thank you for being part of the Readarr journey. For any inquiries or assistance during this transition, please contact our team.
-
-Sincerely,  
-The Servarr Team
-
 # Readarr
 
-[![Build Status](https://dev.azure.com/Readarr/Readarr/_apis/build/status/Readarr.Readarr?branchName=develop)](https://dev.azure.com/Readarr/Readarr/_build/latest?definitionId=1&branchName=develop)
-[![Translated](https://translate.servarr.com/widgets/servarr/-/readarr/svg-badge.svg)](https://translate.servarr.com/engage/readarr/?utm_source=widget)
-[![Docker Pulls](https://img.shields.io/docker/pulls/hotio/readarr)](https://wiki.servarr.com/readarr/installation#docker)
-[![Donors on Open Collective](https://opencollective.com/Readarr/backers/badge.svg)](#backers)
-[![Sponsors on Open Collective](https://opencollective.com/Readarr/sponsors/badge.svg)](#sponsors)
-[![Mega Sponsors on Open Collective](https://opencollective.com/Readarr/megasponsors/badge.svg)](#mega-sponsors)
-
-### Readarr is currently in beta testing and is generally still in a work in progress. Features may be broken, incomplete, or cause spontaneous combustion
+[![Build](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
+[![Metadata health](../../actions/workflows/metadata-health.yml/badge.svg)](../../actions/workflows/metadata-health.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.md)
 
 Readarr is an ebook and audiobook collection manager for Usenet and BitTorrent users. It can monitor multiple RSS feeds for new books from your favorite authors and will grab, sort, and rename them.
 Note that only one type of a given book is supported. If you want both an audiobook and ebook of a given book you will need multiple instances.
+
+## Status
+
+This is a maintained fork. The upstream [Readarr project](https://github.com/Readarr/Readarr) was retired in June 2025: its metadata service was shut down, which left the application unable to search for anything at all.
+
+What has changed here:
+
+* **Metadata works again.** The default metadata source now points at a service that is actually running, so a fresh install can search without being configured first. See [Metadata](#metadata) below.
+* **Runs on .NET 10 (LTS).** Upstream targeted .NET 6, which went out of support in November 2024.
+* **Known vulnerable dependencies removed**, including an unused package that was pulling in a critical advisory.
+* **Several latent bugs fixed** that the newer toolchain surfaced, including one that silently broke every write endpoint in the API, and one that broke generated `IN (...)` SQL clauses.
+* **Working CI**, replacing the Azure pipeline that pointed at infrastructure this fork does not control.
+
+Upstream's caveat still applies: this is a beta-quality application. Features may be broken or incomplete.
+
+## Metadata
+
+The original metadata service (`api.bookinfo.club`) no longer exists. This fork defaults to the community-run [rreading-glasses](https://github.com/blampe/rreading-glasses) mirror, which implements the same API.
+
+That service is run by a third party and is not affiliated with this project. If you would rather not depend on someone else's server, rreading-glasses can be self-hosted.
+
+To point an instance somewhere else, either:
+
+* set **Settings → Development → Metadata Source**, or
+* set the `READARR__METADATASOURCE` environment variable, which takes precedence and is the easier option for containers.
+
+Give the base URL only — for example `https://api.bookinfo.pro`. The service serves from the root, so adding a `/v1` suffix will return an HTML page instead of JSON and lookups will fail.
+
+Because this is the project's single point of failure, a scheduled [metadata health workflow](.github/workflows/metadata-health.yml) exercises it daily so an outage shows up as an outage rather than as a broken pull request.
 
 ## Major Features Include
 
@@ -46,51 +50,37 @@ Note that only one type of a given book is supported. If you want both an audiob
 * Full integration with Calibre (add to library, conversion) (Requires Calibre Content Server)
 * And a beautiful UI
 
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js 22](https://nodejs.org/) with Yarn.
+
+```sh
+yarn install --frozen-lockfile
+./build.sh --all
+```
+
+`build.sh` also takes `--backend`, `--frontend`, `--packages` and `--lint` individually. Set `RID` and `FRAMEWORK` to build for a single runtime, e.g. `RID=linux-x64 FRAMEWORK=net10.0 ./build.sh --backend`.
+
+Tests are split by category, since some of them talk to the network:
+
+```sh
+./test.sh Linux Unit Test       # deterministic; what CI runs on every push
+./test.sh Linux Network Test    # exercises the live metadata service
+```
+
 ## Support
 
-[![Wiki](https://img.shields.io/badge/servarr-wiki-181717.svg?maxAge=60)](https://wiki.servarr.com/readarr)
-[![Discord](https://img.shields.io/badge/discord-chat-7289DA.svg?maxAge=60)](https://readarr.com/discord)
+This fork is not supported by the Servarr team, and their Discord and wiki cannot help with it. Please raise issues here instead.
 
-Note: GitHub Issues are for Bugs and Feature Requests Only
-
-[![GitHub - Bugs and Feature Requests Only](https://img.shields.io/badge/github-issues-red.svg?maxAge=60)](https://github.com/Readarr/Readarr/issues)
+The upstream [wiki](https://wiki.servarr.com/readarr) remains a useful reference for general configuration, but anything it says about metadata is out of date.
 
 ## Contributors & Developers
 
-[API Documentation](https://readarr.com/docs/api/)
+This project exists thanks to everyone who contributed to Readarr before it was retired, and to the Sonarr, Radarr and Lidarr projects it descends from.
 
-This project exists thanks to all the people who contribute.
 - [Contribute (GitHub)](CONTRIBUTING.md)
-- [Contribution (Wiki Article)](https://wiki.servarr.com/readarr/contributing)
-
-[![Contributors List](https://opencollective.com/Readarr/contributors.svg?width=890&button=false)](https://github.com/Readarr/Readarr/graphs/contributors)
-
-## Backers
-
-Thank you to all our backers! 🙏 [Become a backer](https://opencollective.com/Readarr#backer)
-
-[![Backers List](https://opencollective.com/Readarr/backers.svg?width=890)](https://opencollective.com/Readarr#backer)
-
-## Sponsors
-
-Support this project by becoming a sponsor. Your logo will show up here with a link to your website. [Become a sponsor](https://opencollective.com/readarr#sponsor)
-
-[![Sponsors List](https://opencollective.com/Readarr/sponsors.svg?width=890)](https://opencollective.com/readarr#sponsor)
-
-## Mega Sponsors
-
-[![Mega Sponsors List](https://opencollective.com/Readarr/tiers/mega-sponsor.svg?width=890)](https://opencollective.com/readarr#mega-sponsor)
-
-## DigitalOcean
-
-This project is also supported by DigitalOcean
-<p>
-  <a href="https://www.digitalocean.com/">
-    <img src="https://opensource.nyc3.cdn.digitaloceanspaces.com/attribution/assets/SVG/DO_Logo_horizontal_blue.svg" width="201px">
-  </a>
-</p>
 
 ### License
 
 * [GNU GPL v3](http://www.gnu.org/licenses/gpl.html)
-* Copyright 2010-2022
+* Copyright 2010-2026
