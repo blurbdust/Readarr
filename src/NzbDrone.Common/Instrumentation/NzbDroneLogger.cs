@@ -12,6 +12,8 @@ namespace NzbDrone.Common.Instrumentation
 {
     public static class NzbDroneLogger
     {
+        public const string SentryDsnEnvironmentVariable = "READARR__SENTRYDSN";
+
         private const string FILE_LOG_LAYOUT = @"${date:format=yyyy-MM-dd HH\:mm\:ss.f}|${level}|${logger}|${message}${onexception:inner=${newline}${newline}[v${assembly-version}] ${exception:format=ToString}${newline}${exception:format=Data}${newline}}";
 
         private static bool _isConfigured;
@@ -62,19 +64,18 @@ namespace NzbDrone.Common.Instrumentation
             LogManager.ReconfigExistingLoggers();
         }
 
+        // Crash reporting is opt-in. Upstream hardcoded DSNs pointing at sentry.servarr.com,
+        // which belongs to the retired project: a fork has no business sending crash reports
+        // there, and those projects will not accept them anyway. Set READARR__SENTRYDSN to
+        // your own Sentry project to turn it back on. When it is unset the target is simply
+        // never registered, which every consumer already handles.
         private static void RegisterSentry(bool updateClient, IAppFolderInfo appFolderInfo)
         {
-            string dsn;
+            var dsn = Environment.GetEnvironmentVariable(SentryDsnEnvironmentVariable);
 
-            if (updateClient)
+            if (dsn.IsNullOrWhiteSpace())
             {
-                dsn = "https://a48936ded03b483bbba2ab52fa70de04@sentry.servarr.com/5";
-            }
-            else
-            {
-                dsn = RuntimeInfo.IsProduction
-                    ? "https://19c3bc46b87a470ba0f91430c4c0a68d@sentry.servarr.com/3"
-                    : "https://31e00a6c63ea42c8b5fe70358526a30d@sentry.servarr.com/4";
+                return;
             }
 
             var target = new SentryTarget(dsn, appFolderInfo)
