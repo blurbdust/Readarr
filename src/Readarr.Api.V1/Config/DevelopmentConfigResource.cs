@@ -1,7 +1,7 @@
 using NzbDrone.Core.Configuration;
 using Readarr.Http.REST;
 
-namespace Prowlarr.Api.V1.Config
+namespace Readarr.Api.V1.Config
 {
     public class DevelopmentConfigResource : RestResource
     {

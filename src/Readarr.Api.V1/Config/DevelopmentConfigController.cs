@@ -9,7 +9,7 @@ using NzbDrone.Http.REST.Attributes;
 using Readarr.Http;
 using Readarr.Http.REST;
 
-namespace Prowlarr.Api.V1.Config
+namespace Readarr.Api.V1.Config
 {
     [V1ApiController("config/development")]
     public class DevelopmentConfigController : RestController<DevelopmentConfigResource>
