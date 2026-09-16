@@ -8,7 +8,12 @@ using Readarr.Api.V1.RootFolders;
 namespace NzbDrone.Integration.Test.ApiTests.WantedTests
 {
     [TestFixture]
-    [Ignore("Waiting for metadata to be back again", Until = "2026-01-15 00:00:00Z")]
+
+    // Pinned to Goodreads edition 43765115, which the current metadata source does not
+    // resolve, so EnsureBookFile never gets an edition to import against. The dated
+    // Ignore upstream added expired and silently switched these back on; leave them off
+    // deliberately until they are re-pinned to ids the configured source actually serves.
+    [Ignore("Pinned test metadata (edition 43765115) is not served by the current metadata source")]
     public class CutoffUnmetFixture : IntegrationTest
     {
         [SetUp]
