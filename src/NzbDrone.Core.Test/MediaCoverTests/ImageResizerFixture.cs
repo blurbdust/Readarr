@@ -7,6 +7,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Test.Framework;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace NzbDrone.Core.Test.MediaCoverTests
 {
@@ -46,6 +47,43 @@ namespace NzbDrone.Core.Test.MediaCoverTests
                 image.Height.Should().Be(170);
                 image.Width.Should().Be(170);
             }
+        }
+
+        [Test]
+        public void should_resize_jpeg()
+        {
+            var mainFile = Path.Combine(TempFolder, "cover.jpg");
+            var resizedFile = Path.Combine(TempFolder, "cover-300.jpg");
+
+            using (var source = new Image<Rgba32>(400, 600))
+            {
+                source.SaveAsJpeg(mainFile);
+            }
+
+            Subject.Resize(mainFile, resizedFile, 300);
+
+            using (var image = Image.Load(resizedFile))
+            {
+                image.Height.Should().Be(300);
+                image.Width.Should().Be(200);
+            }
+        }
+
+        [Test]
+        public void should_not_decode_tiff()
+        {
+            // TIFF is deliberately not decoded (see ImageResizer); the extension must not matter.
+            var mainFile = Path.Combine(TempFolder, "cover.jpg");
+            var resizedFile = Path.Combine(TempFolder, "cover-170.jpg");
+
+            using (var source = new Image<Rgba32>(64, 64))
+            {
+                source.SaveAsTiff(mainFile);
+            }
+
+            Assert.Throws(Is.InstanceOf<Exception>(), () => Subject.Resize(mainFile, resizedFile, 170));
+
+            File.Exists(resizedFile).Should().BeFalse();
         }
 
         [Test]
